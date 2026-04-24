@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import type { Employee, MonthlyPerformance, Scenario } from '@/lib/types'
 import type { Company } from '@/lib/types'
-import { calculateBonus, formatCurrency, MONTHS } from '@/lib/calculations'
+import { calculateMonthlyProvisions, formatCurrency, MONTHS } from '@/lib/calculations'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -33,24 +33,20 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
 
   // Para rateados: se filtro for empresa específica, inclui mas mostra 50%
   const rows = filteredEmployees.map(emp => {
-    const calc = calculateBonus(emp, scenario, performances, 12, year) // usa mês 12 para ter total anual
     const rateioFactor = emp.is_rateado && companyFilter !== 'all' ? 0.5 : 1
-    const monthly = calc.monthlyProvision * rateioFactor
-    const months = MONTHS.map((_, i) => ({
-      value: monthly,
-      isCurrent: i + 1 === currentMonth,
-      isPast: i + 1 < currentMonth,
-      isFuture: i + 1 > currentMonth,
-    }))
-    return { emp, calc, monthly, months, rateioFactor }
+    const monthlyValues = calculateMonthlyProvisions(emp, scenario, performances, year)
+      .map(v => v * rateioFactor)
+    const totalAnual = monthlyValues.reduce((s, v) => s + v, 0)
+    const totalAcumulado = monthlyValues.slice(0, currentMonth).reduce((s, v) => s + v, 0)
+    return { emp, monthlyValues, totalAnual, totalAcumulado, rateioFactor }
   })
 
   // Totals per month
   const monthTotals = MONTHS.map((_, i) =>
-    rows.reduce((sum, r) => sum + r.monthly, 0)
+    rows.reduce((sum, r) => sum + r.monthlyValues[i], 0)
   )
-  const totalAnual = rows.reduce((sum, r) => sum + r.monthly * 12, 0)
-  const totalAcumulado = rows.reduce((sum, r) => sum + r.monthly * currentMonth, 0)
+  const totalAnual = rows.reduce((sum, r) => sum + r.totalAnual, 0)
+  const totalAcumulado = rows.reduce((sum, r) => sum + r.totalAcumulado, 0)
 
   return (
     <Card className="border-0 shadow-sm">
@@ -130,7 +126,7 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
               </tr>
             </thead>
             <tbody className="divide-y">
-              {rows.map(({ emp, monthly, rateioFactor }) => {
+              {rows.map(({ emp, monthlyValues, totalAnual: rowTotal, totalAcumulado: rowAcumulado, rateioFactor }) => {
                 const company = (emp.company as { name: string } | undefined)?.name
                 return (
                   <tr key={emp.id} className="hover:bg-gray-50">
@@ -138,7 +134,7 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
                       <p className="font-medium">{emp.name}</p>
                       <p className="text-gray-400">{company}{emp.is_rateado && companyFilter !== 'all' ? ' (50%)' : ''}</p>
                     </td>
-                    {MONTHS.map((_, i) => (
+                    {monthlyValues.map((val, i) => (
                       <td
                         key={i}
                         className={`text-right py-2.5 px-2 ${
@@ -149,14 +145,14 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
                             : 'text-gray-300'
                         }`}
                       >
-                        {formatCurrency(monthly).replace('R$\u00a0', 'R$ ')}
+                        {val === 0 ? <span className="text-gray-200">—</span> : formatCurrency(val).replace('R$\u00a0', 'R$ ')}
                       </td>
                     ))}
                     <td className="text-right py-2.5 px-2 font-semibold border-l">
-                      {formatCurrency(monthly * 12)}
+                      {formatCurrency(rowTotal)}
                     </td>
                     <td className="text-right py-2.5 pl-2 font-semibold text-blue-600">
-                      {formatCurrency(monthly * currentMonth)}
+                      {formatCurrency(rowAcumulado)}
                     </td>
                   </tr>
                 )

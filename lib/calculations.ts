@@ -128,6 +128,51 @@ export function calculateBonus(
   }
 }
 
+/**
+ * Returns an array of 12 monthly provision values, correctly reflecting:
+ * - 0 for months before hire date
+ * - Partial value for the hire month (proportional to days worked)
+ * - Full monthly provision for months after hire
+ */
+export function calculateMonthlyProvisions(
+  employee: Employee,
+  scenario: Scenario,
+  performances: MonthlyPerformance[],
+  year: number
+): number[] {
+  if (!isGenerallyEligible(employee.hire_date, year)) {
+    return new Array(12).fill(0)
+  }
+
+  const companyBonusSalaries = getCompanyBonusSalaries(scenario.company_goal_percentage)
+  const companyBonus = companyBonusSalaries * employee.monthly_salary
+  const { julyPassed, janScore } = getIndividualFactors(performances, employee.id, year)
+  const julHalf = julyPassed ? 0.5 : 0
+  const janHalf = janScore * 0.5
+  const individualBonus = employee.individual_bonus_months * employee.monthly_salary * (julHalf + janHalf)
+  const fullMonthlyProvision = (companyBonus + individualBonus) / 12
+
+  return MONTHS.map((_, i) => {
+    const month = i + 1
+
+    if (!employee.hire_date) return fullMonthlyProvision
+
+    const hire = new Date(employee.hire_date)
+    const hireYear = hire.getFullYear()
+    const hireMonth = hire.getMonth() + 1
+
+    if (hireYear > year || (hireYear === year && hireMonth > month)) return 0
+
+    if (hireYear === year && hireMonth === month) {
+      const daysInMonth = new Date(year, month, 0).getDate()
+      const daysWorked = daysInMonth - hire.getDate() + 1
+      return fullMonthlyProvision * (daysWorked / daysInMonth)
+    }
+
+    return fullMonthlyProvision
+  })
+}
+
 export function formatCurrency(value: number): string {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value)
 }
