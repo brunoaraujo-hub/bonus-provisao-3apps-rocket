@@ -4,21 +4,20 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger,
-} from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+import { FieldSelect } from '@/components/field-select'
 import { toast } from 'sonner'
 import { Plus, Info } from 'lucide-react'
 import type { Company } from '@/lib/types'
 
 type Props = { companies: Company[] }
 
-const BONUS_OPTIONS = ['0', '0.5', '1', '1.5', '2', '2.5', '3']
+const BONUS_OPTIONS = ['0','0.5','1','1.5','2','2.5','3'].map(v => ({ value: v, label: v === '0' ? '0 salários' : `${v} salário${parseFloat(v) !== 1 ? 's' : ''}` }))
+const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário${v !== '1' ? 's' : ''}` }))
+const SIM_NAO = [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]
+const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }]
 
 export function NewEmployeeDialog({ companies }: Props) {
   const [open, setOpen] = useState(false)
@@ -26,21 +25,16 @@ export function NewEmployeeDialog({ companies }: Props) {
   const router = useRouter()
   const supabase = createClient()
 
-  const [form, setForm] = useState({
-    name: '',
-    role: '',
-    company_id: '',
-    monthly_salary: '',
-    hire_date: '',
-    contract_type: 'CLT',
-    total_bonus_months: '3',
-    individual_bonus_months: '1',
-    company_bonus_months: '2',
-    august_eligible: 'true',
-    notes: '',
-  })
+  const companyOptions = companies.map(c => ({ value: c.id, label: c.name }))
 
-  function handleChange(key: string, value: string) {
+  const blankForm = {
+    name: '', role: '', company_id: '', monthly_salary: '', hire_date: '',
+    contract_type: 'CLT', total_bonus_months: '3', individual_bonus_months: '1',
+    company_bonus_months: '2', august_eligible: 'true', is_rateado: 'false', notes: '',
+  }
+  const [form, setForm] = useState(blankForm)
+
+  function set(key: string, value: string) {
     setForm(prev => {
       const next = { ...prev, [key]: value }
       if (key === 'individual_bonus_months') {
@@ -63,47 +57,29 @@ export function NewEmployeeDialog({ companies }: Props) {
     })
   }
 
-  function applyCompanyDefaults(companyId: string) {
-    const company = companies.find(c => c.id === companyId)
-    if (!company) return
-    // Rocket: sem bônus individual (só empresa)
+  function selectCompany(id: string) {
+    const company = companies.find(c => c.id === id)
+    if (!company) return set('company_id', id)
     if (company.name === 'ROCKET') {
-      setForm(prev => ({
-        ...prev,
-        company_id: companyId,
-        total_bonus_months: '2',
-        individual_bonus_months: '0',
-        company_bonus_months: '2',
-        august_eligible: 'false',
-      }))
+      setForm(prev => ({ ...prev, company_id: id, total_bonus_months: '2', individual_bonus_months: '0', company_bonus_months: '2', august_eligible: 'false' }))
     } else {
-      setForm(prev => ({
-        ...prev,
-        company_id: companyId,
-        total_bonus_months: '3',
-        individual_bonus_months: '1',
-        company_bonus_months: '2',
-        august_eligible: 'true',
-      }))
+      setForm(prev => ({ ...prev, company_id: id, total_bonus_months: '3', individual_bonus_months: '1', company_bonus_months: '2', august_eligible: 'true' }))
     }
   }
+
+  const ind = parseFloat(form.individual_bonus_months) || 0
+  const comp = parseFloat(form.company_bonus_months) || 0
+  const total = parseFloat(form.total_bonus_months) || 0
+  const sumOk = Math.abs(ind + comp - total) <= 0.01
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.company_id) { toast.error('Selecione a empresa'); return }
-
-    const ind = parseFloat(form.individual_bonus_months)
-    const comp = parseFloat(form.company_bonus_months)
-    const total = parseFloat(form.total_bonus_months)
-    if (Math.abs(ind + comp - total) > 0.01) {
-      toast.error(`Individual (${ind}) + Empresa (${comp}) deve somar ${total}`)
-      return
-    }
+    if (!sumOk) { toast.error(`Ind. (${ind}) + Empresa (${comp}) deve somar ${total}`); return }
 
     setLoading(true)
     const { error } = await supabase.from('employees').insert({
-      name: form.name,
-      role: form.role || null,
+      name: form.name, role: form.role || null,
       company_id: form.company_id,
       monthly_salary: parseFloat(form.monthly_salary),
       hire_date: form.hire_date || null,
@@ -112,25 +88,16 @@ export function NewEmployeeDialog({ companies }: Props) {
       individual_bonus_months: ind,
       company_bonus_months: comp,
       august_eligible: form.august_eligible === 'true',
+      is_rateado: form.is_rateado === 'true',
       notes: form.notes || null,
     })
     setLoading(false)
-    if (error) { toast.error('Erro: ' + error.message); return }
-
+    if (error) { toast.error(error.message); return }
     toast.success('Funcionário cadastrado!')
     setOpen(false)
-    setForm({
-      name: '', role: '', company_id: '', monthly_salary: '', hire_date: '',
-      contract_type: 'CLT', total_bonus_months: '3', individual_bonus_months: '1',
-      company_bonus_months: '2', august_eligible: 'true', notes: '',
-    })
+    setForm(blankForm)
     router.refresh()
   }
-
-  const ind = parseFloat(form.individual_bonus_months) || 0
-  const comp = parseFloat(form.company_bonus_months) || 0
-  const total = parseFloat(form.total_bonus_months) || 0
-  const sumOk = Math.abs(ind + comp - total) <= 0.01
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -147,116 +114,72 @@ export function NewEmployeeDialog({ companies }: Props) {
 
             <div className="col-span-2 space-y-1">
               <Label>Nome *</Label>
-              <Input value={form.name} onChange={e => handleChange('name', e.target.value)} required />
+              <Input value={form.name} onChange={e => set('name', e.target.value)} required />
             </div>
 
             <div className="space-y-1">
               <Label>Cargo</Label>
-              <Input value={form.role} onChange={e => handleChange('role', e.target.value)} placeholder="Ex: Analista" />
+              <Input value={form.role} onChange={e => set('role', e.target.value)} placeholder="Ex: Analista" />
             </div>
 
             <div className="space-y-1">
               <Label>Empresa *</Label>
-              <Select value={form.company_id} onValueChange={v => applyCompanyDefaults(v ?? '')}>
-                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                <SelectContent>
-                  {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <FieldSelect value={form.company_id} options={companyOptions} onChange={selectCompany} placeholder="Selecione" />
             </div>
 
             <div className="space-y-1">
               <Label>Salário Mensal (R$) *</Label>
-              <Input
-                type="number" min="0" step="0.01"
-                value={form.monthly_salary}
-                onChange={e => handleChange('monthly_salary', e.target.value)}
-                required
-              />
+              <Input type="number" min="0" step="0.01" value={form.monthly_salary} onChange={e => set('monthly_salary', e.target.value)} required />
             </div>
 
             <div className="space-y-1">
               <Label>Data de Admissão</Label>
-              <Input
-                type="date"
-                value={form.hire_date}
-                onChange={e => handleChange('hire_date', e.target.value)}
-              />
-              <p className="text-xs text-gray-400">Usada para elegibilidade de agosto e proporcionalidade</p>
+              <Input type="date" value={form.hire_date} onChange={e => set('hire_date', e.target.value)} />
             </div>
 
             <div className="space-y-1">
               <Label>Modalidade</Label>
-              <Select value={form.contract_type} onValueChange={v => handleChange('contract_type', v ?? 'CLT')}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="CLT">CLT</SelectItem>
-                  <SelectItem value="PJ">PJ</SelectItem>
-                </SelectContent>
-              </Select>
+              <FieldSelect value={form.contract_type} options={MODALIDADE} onChange={v => set('contract_type', v)} />
+            </div>
+
+            <div className="space-y-1">
+              <Label>Custo Rateado 3APPS/ROCKET?</Label>
+              <FieldSelect value={form.is_rateado} options={SIM_NAO} onChange={v => set('is_rateado', v)} />
+              <p className="text-xs text-gray-400">Bônus dividido 50% cada empresa no dashboard</p>
             </div>
 
             <div className="col-span-2 border-t pt-3">
               <p className="text-xs font-semibold text-gray-500 uppercase tracking-wide mb-3">Política de Bônus</p>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <Label>Total de Salários de Bônus</Label>
-                  <Select value={form.total_bonus_months} onValueChange={v => handleChange('total_bonus_months', v ?? '3')}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">1 salário</SelectItem>
-                      <SelectItem value="2">2 salários</SelectItem>
-                      <SelectItem value="3">3 salários</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label>Total de Salários</Label>
+                  <FieldSelect value={form.total_bonus_months} options={TOTAL_OPTIONS} onChange={v => set('total_bonus_months', v)} />
                 </div>
-
                 <div className="space-y-1">
-                  <Label>Sal. p/ Meta Empresa (max)</Label>
-                  <Select value={form.company_bonus_months} onValueChange={v => handleChange('company_bonus_months', v ?? '2')}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {BONUS_OPTIONS.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
+                  <Label>Sal. Meta Empresa (max)</Label>
+                  <FieldSelect value={form.company_bonus_months} options={BONUS_OPTIONS} onChange={v => set('company_bonus_months', v)} />
                 </div>
-
                 <div className="space-y-1">
-                  <Label>Sal. p/ Desempenho Individual</Label>
-                  <Select value={form.individual_bonus_months} onValueChange={v => handleChange('individual_bonus_months', v ?? '1')}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {BONUS_OPTIONS.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                  <p className="text-xs text-gray-400">0 para Rocket (sem bônus individual)</p>
+                  <Label>Sal. Desempenho Individual</Label>
+                  <FieldSelect value={form.individual_bonus_months} options={BONUS_OPTIONS} onChange={v => set('individual_bonus_months', v)} />
+                  <p className="text-xs text-gray-400">0 para Rocket</p>
                 </div>
-
                 <div className="space-y-1">
                   <Label>Elegível para Agosto?</Label>
-                  <Select value={form.august_eligible} onValueChange={v => handleChange('august_eligible', v ?? 'true')}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="true">Sim (50% do bônus ind.)</SelectItem>
-                      <SelectItem value="false">Não</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <FieldSelect value={form.august_eligible} options={SIM_NAO} onChange={v => set('august_eligible', v)} />
                 </div>
               </div>
-
               <div className={`mt-2 flex items-center gap-2 text-xs ${sumOk ? 'text-green-600' : 'text-red-500'}`}>
                 <Info className="h-3 w-3" />
-                Empresa ({comp}) + Individual ({ind}) = {(comp + ind).toFixed(1)} sal.
-                {!sumOk && ` (deve somar ${total})`}
+                Empresa ({comp}) + Individual ({ind}) = {(comp + ind).toFixed(1)} sal.{!sumOk && ` — deve somar ${total}`}
               </div>
             </div>
 
             <div className="col-span-2 space-y-1">
               <Label>Observações</Label>
-              <Input value={form.notes} onChange={e => handleChange('notes', e.target.value)} placeholder="Exceções ou notas" />
+              <Input value={form.notes} onChange={e => set('notes', e.target.value)} placeholder="Exceções ou notas" />
             </div>
           </div>
-
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
             <Button type="submit" disabled={loading || !sumOk}>{loading ? 'Salvando...' : 'Salvar'}</Button>

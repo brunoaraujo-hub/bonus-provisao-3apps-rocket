@@ -17,6 +17,7 @@ export type Employee = {
   individual_bonus_months: number // 0 para Rocket
   company_bonus_months: number    // max 2 para 3APPS
   august_eligible: boolean        // override manual de elegibilidade
+  is_rateado: boolean             // custo/bônus dividido 50% 3APPS + 50% ROCKET
   active: boolean
   notes: string | null
   created_at: string

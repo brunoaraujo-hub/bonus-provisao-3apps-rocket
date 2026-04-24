@@ -59,15 +59,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const totalFebruary          = calculations.reduce((s, c) => s + c.februaryPayment, 0)
   const totalAnnual            = calculations.reduce((s, c) => s + c.totalAnnualBonus, 0)
 
+  // Para funcionários rateados: 50% para cada empresa independente de qual estão cadastrados
   const byCompany = (companies || []).map(company => {
-    const empCalcs = calculations.filter(c => c.employee.company_id === company.id)
+    const directCalcs   = calculations.filter(c => c.employee.company_id === company.id && !c.employee.is_rateado)
+    const rateadoCalcs  = calculations.filter(c => c.employee.is_rateado)
+
+    function sum(arr: typeof calculations, factor: number, fn: (c: typeof calculations[0]) => number) {
+      return arr.reduce((s, c) => s + fn(c) * factor, 0)
+    }
+
     return {
       company,
-      count: empCalcs.length,
-      monthlyProvision: empCalcs.reduce((s, c) => s + c.monthlyProvision, 0),
-      august:   empCalcs.reduce((s, c) => s + c.augustPayment, 0),
-      february: empCalcs.reduce((s, c) => s + c.februaryPayment, 0),
-      annual:   empCalcs.reduce((s, c) => s + c.totalAnnualBonus, 0),
+      count: directCalcs.length,
+      rateadoCount: rateadoCalcs.length,
+      monthlyProvision: sum(directCalcs, 1, c => c.monthlyProvision) + sum(rateadoCalcs, 0.5, c => c.monthlyProvision),
+      august:   sum(directCalcs, 1, c => c.augustPayment)   + sum(rateadoCalcs, 0.5, c => c.augustPayment),
+      february: sum(directCalcs, 1, c => c.februaryPayment) + sum(rateadoCalcs, 0.5, c => c.februaryPayment),
+      annual:   sum(directCalcs, 1, c => c.totalAnnualBonus) + sum(rateadoCalcs, 0.5, c => c.totalAnnualBonus),
     }
   })
 
@@ -162,13 +170,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
 
       {/* Por empresa */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {byCompany.map(({ company, count, monthlyProvision, august, february, annual }) => (
+        {byCompany.map(({ company, count, rateadoCount, monthlyProvision, august, february, annual }) => (
           <Card key={company.id} className="border-0 shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Building2 className="h-5 w-5 text-slate-600" />
                 {company.name}
-                <Badge variant="secondary" className="ml-auto">{count} funcionários</Badge>
+                <Badge variant="secondary" className="ml-auto">{count} diretos{rateadoCount > 0 ? ` + ${rateadoCount} rateados` : ''}</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -267,6 +275,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
                       {calc.employee.role && <p className="text-xs text-gray-400">{calc.employee.role}</p>}
                       {calc.proportionalFactor < 1 && (
                         <p className="text-xs text-amber-500">{(calc.proportionalFactor * 100).toFixed(0)}% do ano</p>
+                      )}
+                      {calc.employee.is_rateado && (
+                        <p className="text-xs text-purple-600">rateado 50/50</p>
                       )}
                     </td>
                     <td className="py-3 pr-3 text-gray-600">

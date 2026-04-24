@@ -48,6 +48,7 @@ export default async function FuncionariosPage() {
                   <th className="text-center py-3 pr-3 font-medium text-gray-500">Bônus</th>
                   <th className="text-center py-3 pr-3 font-medium text-gray-500">Ind./Emp.</th>
                   <th className="text-center py-3 pr-3 font-medium text-gray-500">Agosto</th>
+                  <th className="text-center py-3 pr-3 font-medium text-gray-500">Rateio</th>
                   <th className="text-center py-3 pr-3 font-medium text-gray-500">Status</th>
                   <th className="py-3" />
                 </tr>
@@ -80,6 +81,11 @@ export default async function FuncionariosPage() {
                     <td className="py-3 pr-3 text-center">
                       {emp.august_eligible && emp.individual_bonus_months > 0
                         ? <Badge variant="secondary" className="text-xs">Sim</Badge>
+                        : <span className="text-xs text-gray-400">—</span>}
+                    </td>
+                    <td className="py-3 pr-3 text-center">
+                      {emp.is_rateado
+                        ? <Badge className="text-xs bg-purple-100 text-purple-700 border-purple-200">Rateado</Badge>
                         : <span className="text-xs text-gray-400">—</span>}
                     </td>
                     <td className="py-3 pr-3 text-center">

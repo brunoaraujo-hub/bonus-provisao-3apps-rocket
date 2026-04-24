@@ -4,30 +4,29 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle,
-} from '@/components/ui/dialog'
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from '@/components/ui/select'
+import { FieldSelect } from '@/components/field-select'
 import { toast } from 'sonner'
 import { MoreHorizontal, Pencil, Trash2, ToggleLeft } from 'lucide-react'
 import type { Company, Employee } from '@/lib/types'
 
 type Props = { employee: Employee; companies: Company[] }
 
-const BONUS_OPTIONS = ['0', '0.5', '1', '1.5', '2', '2.5', '3']
+const BONUS_OPTIONS = ['0','0.5','1','1.5','2','2.5','3'].map(v => ({ value: v, label: `${v} sal.` }))
+const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário${v !== '1' ? 's' : ''}` }))
+const SIM_NAO = [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]
+const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }]
 
 export function EmployeeActions({ employee, companies }: Props) {
   const [editOpen, setEditOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
+
+  const companyOptions = companies.map(c => ({ value: c.id, label: c.name }))
 
   const [form, setForm] = useState({
     name: employee.name,
@@ -40,6 +39,7 @@ export function EmployeeActions({ employee, companies }: Props) {
     individual_bonus_months: String(employee.individual_bonus_months),
     company_bonus_months: String(employee.company_bonus_months),
     august_eligible: String(employee.august_eligible),
+    is_rateado: String(employee.is_rateado ?? false),
     notes: employee.notes || '',
   })
 
@@ -50,25 +50,23 @@ export function EmployeeActions({ employee, companies }: Props) {
   async function handleEdit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
-    const { error } = await supabase
-      .from('employees')
-      .update({
-        name: form.name,
-        role: form.role || null,
-        company_id: form.company_id,
-        monthly_salary: parseFloat(form.monthly_salary),
-        hire_date: form.hire_date || null,
-        contract_type: form.contract_type,
-        total_bonus_months: parseFloat(form.total_bonus_months),
-        individual_bonus_months: parseFloat(form.individual_bonus_months),
-        company_bonus_months: parseFloat(form.company_bonus_months),
-        august_eligible: form.august_eligible === 'true',
-        notes: form.notes || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq('id', employee.id)
+    const { error } = await supabase.from('employees').update({
+      name: form.name,
+      role: form.role || null,
+      company_id: form.company_id,
+      monthly_salary: parseFloat(form.monthly_salary),
+      hire_date: form.hire_date || null,
+      contract_type: form.contract_type,
+      total_bonus_months: parseFloat(form.total_bonus_months),
+      individual_bonus_months: parseFloat(form.individual_bonus_months),
+      company_bonus_months: parseFloat(form.company_bonus_months),
+      august_eligible: form.august_eligible === 'true',
+      is_rateado: form.is_rateado === 'true',
+      notes: form.notes || null,
+      updated_at: new Date().toISOString(),
+    }).eq('id', employee.id)
     setLoading(false)
-    if (error) { toast.error('Erro: ' + error.message); return }
+    if (error) { toast.error(error.message); return }
     toast.success('Atualizado!')
     setEditOpen(false)
     router.refresh()
@@ -81,7 +79,7 @@ export function EmployeeActions({ employee, companies }: Props) {
   }
 
   async function handleDelete() {
-    if (!confirm(`Excluir ${employee.name}?`)) return
+    if (!confirm(`Excluir ${employee.name}? Esta ação não pode ser desfeita.`)) return
     await supabase.from('employees').delete().eq('id', employee.id)
     toast.success('Removido')
     router.refresh()
@@ -125,12 +123,7 @@ export function EmployeeActions({ employee, companies }: Props) {
               </div>
               <div className="space-y-1">
                 <Label>Empresa</Label>
-                <Select value={form.company_id} onValueChange={v => set('company_id', v ?? '')}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+                <FieldSelect value={form.company_id} options={companyOptions} onChange={v => set('company_id', v)} placeholder="Selecione" />
               </div>
               <div className="space-y-1">
                 <Label>Salário (R$)</Label>
@@ -142,13 +135,11 @@ export function EmployeeActions({ employee, companies }: Props) {
               </div>
               <div className="space-y-1">
                 <Label>Modalidade</Label>
-                <Select value={form.contract_type} onValueChange={v => set('contract_type', v ?? 'CLT')}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="CLT">CLT</SelectItem>
-                    <SelectItem value="PJ">PJ</SelectItem>
-                  </SelectContent>
-                </Select>
+                <FieldSelect value={form.contract_type} options={MODALIDADE} onChange={v => set('contract_type', v)} />
+              </div>
+              <div className="space-y-1">
+                <Label>Custo Rateado 3APPS/ROCKET?</Label>
+                <FieldSelect value={form.is_rateado} options={SIM_NAO} onChange={v => set('is_rateado', v)} />
               </div>
 
               <div className="col-span-2 border-t pt-3">
@@ -156,36 +147,19 @@ export function EmployeeActions({ employee, companies }: Props) {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <Label>Total Salários</Label>
-                    <Select value={form.total_bonus_months} onValueChange={v => set('total_bonus_months', v ?? '3')}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        {['1','2','3'].map(v => <SelectItem key={v} value={v}>{v} sal.</SelectItem>)}
-                      </SelectContent>
-                    </Select>
+                    <FieldSelect value={form.total_bonus_months} options={TOTAL_OPTIONS} onChange={v => set('total_bonus_months', v)} />
                   </div>
                   <div className="space-y-1">
                     <Label>Sal. Empresa (max)</Label>
-                    <Select value={form.company_bonus_months} onValueChange={v => set('company_bonus_months', v ?? '2')}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{BONUS_OPTIONS.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <FieldSelect value={form.company_bonus_months} options={BONUS_OPTIONS} onChange={v => set('company_bonus_months', v)} />
                   </div>
                   <div className="space-y-1">
                     <Label>Sal. Individual</Label>
-                    <Select value={form.individual_bonus_months} onValueChange={v => set('individual_bonus_months', v ?? '1')}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>{BONUS_OPTIONS.map(v => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
-                    </Select>
+                    <FieldSelect value={form.individual_bonus_months} options={BONUS_OPTIONS} onChange={v => set('individual_bonus_months', v)} />
                   </div>
                   <div className="space-y-1">
                     <Label>Elegível Agosto?</Label>
-                    <Select value={form.august_eligible} onValueChange={v => set('august_eligible', v ?? 'true')}>
-                      <SelectTrigger><SelectValue /></SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="true">Sim</SelectItem>
-                        <SelectItem value="false">Não</SelectItem>
-                      </SelectContent>
-                    </Select>
+                    <FieldSelect value={form.august_eligible} options={SIM_NAO} onChange={v => set('august_eligible', v)} />
                   </div>
                 </div>
               </div>
