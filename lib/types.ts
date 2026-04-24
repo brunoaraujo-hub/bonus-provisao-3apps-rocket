@@ -11,10 +11,12 @@ export type Employee = {
   name: string
   role: string | null
   monthly_salary: number
+  hire_date: string | null        // data de admissão
+  contract_type: 'CLT' | 'PJ'    // modalidade de contratação
   total_bonus_months: number
-  individual_bonus_months: number
-  company_bonus_months: number
-  august_eligible: boolean
+  individual_bonus_months: number // 0 para Rocket
+  company_bonus_months: number    // max 2 para 3APPS
+  august_eligible: boolean        // override manual de elegibilidade
   active: boolean
   notes: string | null
   created_at: string
@@ -25,7 +27,7 @@ export type Scenario = {
   id: string
   name: string
   description: string | null
-  company_goal_percentage: number
+  company_goal_percentage: number // % de atingimento da meta (ex: 105 = 105%)
   color: string
   is_active: boolean
   created_at: string
@@ -37,7 +39,7 @@ export type MonthlyPerformance = {
   employee?: Employee
   year: number
   month: number
-  individual_performance_percentage: number
+  individual_performance_percentage: number // 0–100%
   notes: string | null
   created_at: string
   updated_at: string
@@ -47,11 +49,14 @@ export type BonusCalculation = {
   employee: Employee
   scenario: Scenario
   avgIndividualPerformance: number
-  companyBonus: number
-  individualBonus: number
-  totalAnnualBonus: number
-  monthlyProvision: number
-  augustPayment: number
-  decemberPayment: number
-  accumulatedProvision: number
+  companyBonusSalaries: number    // salários pagos pela meta (0, 0.5, 1 ou 2)
+  companyBonus: number            // R$
+  individualBonus: number         // R$
+  totalAnnualBonus: number        // R$
+  monthlyProvision: number        // R$
+  augustPayment: number           // R$ — 50% do bônus individual
+  februaryPayment: number         // R$ — empresa + restante individual
+  accumulatedProvision: number    // R$ — até o mês atual
+  isAugustEligible: boolean
+  proportionalFactor: number      // 0-1, para quem entrou no meio do ano
 }

@@ -1,19 +1,12 @@
 export const dynamic = 'force-dynamic'
 
 import { createClient } from '@/lib/supabase/server'
-import { calculateBonus, formatCurrency, MONTHS } from '@/lib/calculations'
+import { calculateBonus, formatCurrency, getCompanyBonusSalaries, getTierLabel, MONTHS } from '@/lib/calculations'
 import type { Employee, Scenario, MonthlyPerformance } from '@/lib/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
-import {
-  TrendingUp,
-  Users,
-  Calendar,
-  DollarSign,
-  Building2,
-  AlertCircle,
-} from 'lucide-react'
+import { TrendingUp, Users, Calendar, DollarSign, Building2, AlertCircle } from 'lucide-react'
 import { ScenarioSelector } from '@/components/scenario-selector'
 
 type SearchParams = Promise<{ scenario?: string }>
@@ -57,14 +50,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const allPerformances = (performances || []) as MonthlyPerformance[]
 
   const calculations = allEmployees.map(emp =>
-    calculateBonus(emp, activeScenario as Scenario, allPerformances, currentMonth)
+    calculateBonus(emp, activeScenario as Scenario, allPerformances, currentMonth, currentYear)
   )
 
-  const totalMonthlyProvision = calculations.reduce((s, c) => s + c.monthlyProvision, 0)
-  const totalAccumulated = calculations.reduce((s, c) => s + c.accumulatedProvision, 0)
-  const totalAugust = calculations.reduce((s, c) => s + c.augustPayment, 0)
-  const totalDecember = calculations.reduce((s, c) => s + c.decemberPayment, 0)
-  const totalAnnual = calculations.reduce((s, c) => s + c.totalAnnualBonus, 0)
+  const totalMonthlyProvision  = calculations.reduce((s, c) => s + c.monthlyProvision, 0)
+  const totalAccumulated       = calculations.reduce((s, c) => s + c.accumulatedProvision, 0)
+  const totalAugust            = calculations.reduce((s, c) => s + c.augustPayment, 0)
+  const totalFebruary          = calculations.reduce((s, c) => s + c.februaryPayment, 0)
+  const totalAnnual            = calculations.reduce((s, c) => s + c.totalAnnualBonus, 0)
 
   const byCompany = (companies || []).map(company => {
     const empCalcs = calculations.filter(c => c.employee.company_id === company.id)
@@ -72,21 +65,22 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
       company,
       count: empCalcs.length,
       monthlyProvision: empCalcs.reduce((s, c) => s + c.monthlyProvision, 0),
-      august: empCalcs.reduce((s, c) => s + c.augustPayment, 0),
-      december: empCalcs.reduce((s, c) => s + c.decemberPayment, 0),
-      annual: empCalcs.reduce((s, c) => s + c.totalAnnualBonus, 0),
+      august:   empCalcs.reduce((s, c) => s + c.augustPayment, 0),
+      february: empCalcs.reduce((s, c) => s + c.februaryPayment, 0),
+      annual:   empCalcs.reduce((s, c) => s + c.totalAnnualBonus, 0),
     }
   })
 
-  const scenarioCalcs = scenarios.map(scenario => {
+  const scenarioCalcs = (scenarios as Scenario[]).map(scenario => {
     const calcs = allEmployees.map(emp =>
-      calculateBonus(emp, scenario as Scenario, allPerformances, currentMonth)
+      calculateBonus(emp, scenario, allPerformances, currentMonth, currentYear)
     )
     return {
       scenario,
-      august: calcs.reduce((s, c) => s + c.augustPayment, 0),
-      december: calcs.reduce((s, c) => s + c.decemberPayment, 0),
-      annual: calcs.reduce((s, c) => s + c.totalAnnualBonus, 0),
+      tierSalaries: getCompanyBonusSalaries(scenario.company_goal_percentage),
+      august:   calcs.reduce((s, c) => s + c.augustPayment, 0),
+      february: calcs.reduce((s, c) => s + c.februaryPayment, 0),
+      annual:   calcs.reduce((s, c) => s + c.totalAnnualBonus, 0),
     }
   })
 
@@ -102,31 +96,25 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <ScenarioSelector scenarios={scenarios as Scenario[]} activeScenarioId={activeScenario.id} />
       </div>
 
-      {/* Active scenario badge */}
+      {/* Cenário ativo */}
       <div className="flex items-center gap-3 p-4 rounded-lg border bg-white shadow-sm">
-        <div
-          className="w-3 h-3 rounded-full flex-shrink-0"
-          style={{ backgroundColor: activeScenario.color }}
-        />
+        <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ backgroundColor: activeScenario.color }} />
         <div>
-          <span className="font-semibold">Cenário ativo: {activeScenario.name}</span>
+          <span className="font-semibold">Cenário: {activeScenario.name}</span>
           <span className="text-gray-500 ml-2 text-sm">
-            Meta da empresa: {activeScenario.company_goal_percentage}% •{' '}
-            {activeScenario.description}
+            {activeScenario.company_goal_percentage}% de atingimento da meta •{' '}
+            {getTierLabel(activeScenario.company_goal_percentage)}
           </span>
         </div>
-        <Badge variant="outline" className="ml-auto">
-          {allEmployees.length} funcionários
-        </Badge>
+        <Badge variant="outline" className="ml-auto">{allEmployees.length} funcionários</Badge>
       </div>
 
-      {/* KPI Cards */}
+      {/* KPIs */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-2">
-              <DollarSign className="h-4 w-4" />
-              Provisão Mensal
+              <DollarSign className="h-4 w-4" />Provisão Mensal
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -138,8 +126,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-2">
-              <TrendingUp className="h-4 w-4" />
-              Acumulado {currentYear}
+              <TrendingUp className="h-4 w-4" />Acumulado {currentYear}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -151,41 +138,37 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-amber-500" />
-              Pagamento Agosto
+              <Calendar className="h-4 w-4 text-amber-500" />Pagamento Agosto
             </CardDescription>
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold text-amber-600">{formatCurrency(totalAugust)}</p>
-            <p className="text-xs text-gray-500 mt-1">antecipação (50% de 1 salário)</p>
+            <p className="text-xs text-gray-500 mt-1">50% do bônus individual (antecipação)</p>
           </CardContent>
         </Card>
 
         <Card className="border-0 shadow-sm">
           <CardHeader className="pb-2">
             <CardDescription className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-green-500" />
-              Pagamento Dezembro
+              <Calendar className="h-4 w-4 text-green-500" />Pagamento Fevereiro/{currentYear + 1}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-bold text-green-600">{formatCurrency(totalDecember)}</p>
-            <p className="text-xs text-gray-500 mt-1">bônus total − antecipação</p>
+            <p className="text-2xl font-bold text-green-600">{formatCurrency(totalFebruary)}</p>
+            <p className="text-xs text-gray-500 mt-1">empresa + saldo individual</p>
           </CardContent>
         </Card>
       </div>
 
-      {/* By Company */}
+      {/* Por empresa */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {byCompany.map(({ company, count, monthlyProvision, august, december, annual }) => (
+        {byCompany.map(({ company, count, monthlyProvision, august, february, annual }) => (
           <Card key={company.id} className="border-0 shadow-sm">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <Building2 className="h-5 w-5 text-slate-600" />
                 {company.name}
-                <Badge variant="secondary" className="ml-auto">
-                  {count} funcionários
-                </Badge>
+                <Badge variant="secondary" className="ml-auto">{count} funcionários</Badge>
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -198,8 +181,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
                 <span className="font-semibold text-amber-600">{formatCurrency(august)}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-gray-500">Pagamento dezembro</span>
-                <span className="font-semibold text-green-600">{formatCurrency(december)}</span>
+                <span className="text-gray-500">Pagamento fevereiro/{currentYear + 1}</span>
+                <span className="font-semibold text-green-600">{formatCurrency(february)}</span>
               </div>
               <Separator />
               <div className="flex justify-between text-sm font-bold">
@@ -211,16 +194,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         ))}
       </div>
 
-      {/* Scenario comparison */}
+      {/* Comparação por cenário */}
       <Card className="border-0 shadow-sm">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Users className="h-5 w-5" />
-            Comparação por Cenário
-          </CardTitle>
-          <CardDescription>
-            Visão geral dos pagamentos em cada cenário (todas as empresas)
-          </CardDescription>
+          <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5" />Comparação por Cenário</CardTitle>
+          <CardDescription>Impacto financeiro em cada tier de atingimento de meta</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
@@ -228,37 +206,27 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               <thead>
                 <tr className="border-b">
                   <th className="text-left py-3 pr-4 font-medium text-gray-500">Cenário</th>
-                  <th className="text-left py-3 pr-4 font-medium text-gray-500">Meta Empresa</th>
+                  <th className="text-center py-3 pr-4 font-medium text-gray-500">Sal. Empresa</th>
                   <th className="text-right py-3 pr-4 font-medium text-gray-500">Agosto</th>
-                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Dezembro</th>
+                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Fevereiro/{currentYear + 1}</th>
                   <th className="text-right py-3 font-medium text-gray-500">Total Anual</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {scenarioCalcs.map(({ scenario, august, december, annual }) => (
-                  <tr
-                    key={scenario.id}
-                    className={scenario.id === activeScenario.id ? 'bg-slate-50' : ''}
-                  >
+                {scenarioCalcs.map(({ scenario, tierSalaries, august, february, annual }) => (
+                  <tr key={scenario.id} className={scenario.id === activeScenario.id ? 'bg-slate-50' : ''}>
                     <td className="py-3 pr-4">
                       <div className="flex items-center gap-2">
-                        <div
-                          className="w-2.5 h-2.5 rounded-full"
-                          style={{ backgroundColor: scenario.color }}
-                        />
+                        <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: scenario.color }} />
                         <span className="font-medium">{scenario.name}</span>
                         {scenario.id === activeScenario.id && (
                           <Badge variant="outline" className="text-xs py-0">ativo</Badge>
                         )}
                       </div>
                     </td>
-                    <td className="py-3 pr-4 text-gray-600">{scenario.company_goal_percentage}%</td>
-                    <td className="py-3 pr-4 text-right text-amber-600 font-medium">
-                      {formatCurrency(august)}
-                    </td>
-                    <td className="py-3 pr-4 text-right text-green-600 font-medium">
-                      {formatCurrency(december)}
-                    </td>
+                    <td className="py-3 pr-4 text-center font-medium">{tierSalaries} sal.</td>
+                    <td className="py-3 pr-4 text-right text-amber-600 font-medium">{formatCurrency(august)}</td>
+                    <td className="py-3 pr-4 text-right text-green-600 font-medium">{formatCurrency(february)}</td>
                     <td className="py-3 text-right font-bold">{formatCurrency(annual)}</td>
                   </tr>
                 ))}
@@ -268,62 +236,59 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
         </CardContent>
       </Card>
 
-      {/* Employee detail table */}
+      {/* Detalhamento por funcionário */}
       <Card className="border-0 shadow-sm">
         <CardHeader>
           <CardTitle>Detalhamento por Funcionário</CardTitle>
-          <CardDescription>Cenário: {activeScenario.name} ({activeScenario.company_goal_percentage}% meta)</CardDescription>
+          <CardDescription>
+            Cenário: {activeScenario.name} — {getTierLabel(activeScenario.company_goal_percentage)}
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
-                  <th className="text-left py-3 pr-4 font-medium text-gray-500">Funcionário</th>
-                  <th className="text-left py-3 pr-4 font-medium text-gray-500">Empresa</th>
-                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Salário</th>
-                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Perf. Ind.</th>
-                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Bônus Anual</th>
-                  <th className="text-right py-3 pr-4 font-medium text-gray-500">Agosto</th>
-                  <th className="text-right py-3 font-medium text-gray-500">Dezembro</th>
+                  <th className="text-left py-3 pr-3 font-medium text-gray-500">Funcionário</th>
+                  <th className="text-left py-3 pr-3 font-medium text-gray-500">Empresa</th>
+                  <th className="text-right py-3 pr-3 font-medium text-gray-500">Salário</th>
+                  <th className="text-right py-3 pr-3 font-medium text-gray-500">Perf. Ind.</th>
+                  <th className="text-right py-3 pr-3 font-medium text-gray-500">Bônus Empresa</th>
+                  <th className="text-right py-3 pr-3 font-medium text-gray-500">Bônus Ind.</th>
+                  <th className="text-right py-3 pr-3 font-medium text-gray-500">Agosto</th>
+                  <th className="text-right py-3 font-medium text-gray-500">Fev/{currentYear + 1}</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {calculations.map(calc => (
                   <tr key={calc.employee.id} className="hover:bg-gray-50">
-                    <td className="py-3 pr-4">
+                    <td className="py-3 pr-3">
                       <p className="font-medium">{calc.employee.name}</p>
-                      {calc.employee.role && (
-                        <p className="text-xs text-gray-400">{calc.employee.role}</p>
+                      {calc.employee.role && <p className="text-xs text-gray-400">{calc.employee.role}</p>}
+                      {calc.proportionalFactor < 1 && (
+                        <p className="text-xs text-amber-500">{(calc.proportionalFactor * 100).toFixed(0)}% do ano</p>
                       )}
                     </td>
-                    <td className="py-3 pr-4 text-gray-600">
+                    <td className="py-3 pr-3 text-gray-600">
                       {(calc.employee.company as { name: string } | undefined)?.name ?? '—'}
                     </td>
-                    <td className="py-3 pr-4 text-right">
-                      {formatCurrency(calc.employee.monthly_salary)}
+                    <td className="py-3 pr-3 text-right">{formatCurrency(calc.employee.monthly_salary)}</td>
+                    <td className="py-3 pr-3 text-right">
+                      {calc.employee.individual_bonus_months > 0 ? `${calc.avgIndividualPerformance.toFixed(0)}%` : <span className="text-gray-300">—</span>}
                     </td>
-                    <td className="py-3 pr-4 text-right">
-                      {calc.avgIndividualPerformance.toFixed(0)}%
+                    <td className="py-3 pr-3 text-right">{formatCurrency(calc.companyBonus)}</td>
+                    <td className="py-3 pr-3 text-right">{formatCurrency(calc.individualBonus)}</td>
+                    <td className="py-3 pr-3 text-right text-amber-600">
+                      {calc.isAugustEligible ? formatCurrency(calc.augustPayment) : <span className="text-gray-300">—</span>}
                     </td>
-                    <td className="py-3 pr-4 text-right font-semibold">
-                      {formatCurrency(calc.totalAnnualBonus)}
-                    </td>
-                    <td className="py-3 pr-4 text-right text-amber-600">
-                      {formatCurrency(calc.augustPayment)}
-                    </td>
-                    <td className="py-3 text-right text-green-600">
-                      {formatCurrency(calc.decemberPayment)}
-                    </td>
+                    <td className="py-3 text-right text-green-600">{formatCurrency(calc.februaryPayment)}</td>
                   </tr>
                 ))}
                 {calculations.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-gray-400">
-                      Nenhum funcionário cadastrado ainda.{' '}
-                      <a href="/funcionarios" className="text-blue-500 hover:underline">
-                        Cadastrar funcionários →
-                      </a>
+                    <td colSpan={8} className="py-8 text-center text-gray-400">
+                      Nenhum funcionário ativo.{' '}
+                      <a href="/funcionarios" className="text-blue-500 hover:underline">Cadastrar →</a>
                     </td>
                   </tr>
                 )}
@@ -331,10 +296,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
               {calculations.length > 0 && (
                 <tfoot>
                   <tr className="border-t-2 font-bold bg-gray-50">
-                    <td colSpan={4} className="py-3 pr-4">Total</td>
-                    <td className="py-3 pr-4 text-right">{formatCurrency(totalAnnual)}</td>
-                    <td className="py-3 pr-4 text-right text-amber-600">{formatCurrency(totalAugust)}</td>
-                    <td className="py-3 text-right text-green-600">{formatCurrency(totalDecember)}</td>
+                    <td colSpan={4} className="py-3 pr-3">Total</td>
+                    <td className="py-3 pr-3 text-right">{formatCurrency(calculations.reduce((s,c) => s + c.companyBonus, 0))}</td>
+                    <td className="py-3 pr-3 text-right">{formatCurrency(calculations.reduce((s,c) => s + c.individualBonus, 0))}</td>
+                    <td className="py-3 pr-3 text-right text-amber-600">{formatCurrency(totalAugust)}</td>
+                    <td className="py-3 text-right text-green-600">{formatCurrency(totalFebruary)}</td>
                   </tr>
                 </tfoot>
               )}
