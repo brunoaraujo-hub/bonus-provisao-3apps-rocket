@@ -8,7 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { Separator } from '@/components/ui/separator'
 import { TrendingUp, Calendar, DollarSign, Building2, AlertCircle } from 'lucide-react'
-import { DashboardFilters } from '@/components/dashboard-filters'
+import { CompanyFilter, ScenarioSelectors } from '@/components/dashboard-filters'
 
 type SearchParams = Promise<{ company?: string; sc_0?: string; sc_1?: string }>
 
@@ -133,12 +133,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
             Provisão de bônus {currentYear} — {MONTHS[currentMonth - 1]}
           </p>
         </div>
-        <DashboardFilters
-          companies={sortedCompanies}
-          scenarios={allScenarios}
-          companyFilter={companyFilter}
-          companyScenarioIds={companyScenarioIds}
-        />
+        <CompanyFilter companies={sortedCompanies} companyFilter={companyFilter} />
       </div>
 
       {/* KPIs */}
@@ -191,6 +186,23 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
           </CardContent>
         </Card>
       </div>
+
+      {/* Scenario selectors */}
+      <Card className="border-0 shadow-sm">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-semibold text-gray-500 uppercase tracking-wide">
+            Cenários de Meta
+          </CardTitle>
+          <CardDescription>Selecione o tier de atingimento de meta para cada empresa</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ScenarioSelectors
+            companies={sortedCompanies}
+            scenarios={allScenarios}
+            companyScenarioIds={companyScenarioIds}
+          />
+        </CardContent>
+      </Card>
 
       {/* Per-company cards (only when showing all) */}
       {companyFilter === 'all' && (
