@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { Employee, MonthlyPerformance, Scenario } from '@/lib/types'
+import type { Employee, MonthlyPerformance, Scenario, SalaryHistory } from '@/lib/types'
 import type { Company } from '@/lib/types'
 import { calculateMonthlyProvisions, formatCurrency, MONTHS } from '@/lib/calculations'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -15,9 +15,10 @@ type Props = {
   scenarios: Scenario[]
   companies: Company[]
   year: number
+  salaryHistory: SalaryHistory[]
 }
 
-export function MonthlyProvisionTable({ employees, performances, scenarios, companies, year }: Props) {
+export function MonthlyProvisionTable({ employees, performances, scenarios, companies, year, salaryHistory }: Props) {
   const currentMonth = new Date().getMonth() + 1
   const activeScenario = scenarios.find(s => s.is_active) ?? scenarios[0]
   const [selectedScenarioId, setSelectedScenarioId] = useState(activeScenario?.id ?? '')
@@ -34,7 +35,7 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
   // Para rateados: se filtro for empresa específica, inclui mas mostra 50%
   const rows = filteredEmployees.map(emp => {
     const rateioFactor = emp.is_rateado && companyFilter !== 'all' ? 0.5 : 1
-    const monthlyValues = calculateMonthlyProvisions(emp, scenario, performances, year)
+    const monthlyValues = calculateMonthlyProvisions(emp, scenario, performances, year, salaryHistory)
       .map(v => v * rateioFactor)
     const totalAnual = monthlyValues.reduce((s, v) => s + v, 0)
     const totalAcumulado = monthlyValues.slice(0, currentMonth).reduce((s, v) => s + v, 0)

@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic'
 
 import { createClient } from '@/lib/supabase/server'
 import { calculateBonus, formatCurrency, getCompanyBonusSalaries, getTierLabel, MONTHS } from '@/lib/calculations'
-import type { Employee, Scenario, MonthlyPerformance } from '@/lib/types'
+import type { Employee, Scenario, MonthlyPerformance, SalaryHistory } from '@/lib/types'
 import type { Company } from '@/lib/types'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -23,11 +23,13 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     { data: scenarios },
     { data: performances },
     { data: companies },
+    { data: salaryHistory },
   ] = await Promise.all([
     supabase.from('employees').select('*, company:companies(*)').eq('active', true),
     supabase.from('scenarios').select('*').order('company_goal_percentage'),
     supabase.from('monthly_performances').select('*').eq('year', currentYear),
     supabase.from('companies').select('*').order('name'),
+    supabase.from('salary_history').select('*').order('effective_date'),
   ])
 
   if (!scenarios || scenarios.length === 0) {
@@ -42,8 +44,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     )
   }
 
-  const allEmployees = (employees || []) as Employee[]
-  const allPerformances = (performances || []) as MonthlyPerformance[]
+  const allEmployees     = (employees     || []) as Employee[]
+  const allPerformances  = (performances  || []) as MonthlyPerformance[]
+  const allSalaryHistory = (salaryHistory || []) as SalaryHistory[]
   const sortedCompanies = (companies || []) as Company[]
   const allScenarios = scenarios as Scenario[]
 
@@ -71,7 +74,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
     : allEmployees.filter(e => e.company_id === companyFilter || e.is_rateado)
 
   const calculations = filteredEmployees.map(emp =>
-    calculateBonus(emp, getEmployeeScenario(emp), allPerformances, currentMonth, currentYear)
+    calculateBonus(emp, getEmployeeScenario(emp), allPerformances, currentMonth, currentYear, allSalaryHistory)
   )
 
   // Rateados count at 50% when filtered by company
@@ -87,8 +90,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const byCompany = sortedCompanies.map(company => {
     const scenario = companyScenarioMap[company.id] ?? defaultScenario
     const directEmps = allEmployees.filter(e => e.company_id === company.id && !e.is_rateado)
-    const directCalcs = directEmps.map(e => calculateBonus(e, scenario, allPerformances, currentMonth, currentYear))
-    const rateadoCalcs = rateadoEmps.map(e => calculateBonus(e, scenario, allPerformances, currentMonth, currentYear))
+    const directCalcs = directEmps.map(e => calculateBonus(e, scenario, allPerformances, currentMonth, currentYear, allSalaryHistory))
+    const rateadoCalcs = rateadoEmps.map(e => calculateBonus(e, scenario, allPerformances, currentMonth, currentYear, allSalaryHistory))
     const sum = (arr: typeof directCalcs, factor: number, fn: (c: typeof directCalcs[0]) => number) =>
       arr.reduce((s, c) => s + fn(c) * factor, 0)
     return {
@@ -107,9 +110,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
   const tierTable = allScenarios.map(tierScenario => {
     const companyTotals = sortedCompanies.map(company => {
       const directs  = allEmployees.filter(e => e.company_id === company.id && !e.is_rateado)
-        .map(e => calculateBonus(e, tierScenario, allPerformances, currentMonth, currentYear))
+        .map(e => calculateBonus(e, tierScenario, allPerformances, currentMonth, currentYear, allSalaryHistory))
       const rateados = rateadoEmps
-        .map(e => calculateBonus(e, tierScenario, allPerformances, currentMonth, currentYear))
+        .map(e => calculateBonus(e, tierScenario, allPerformances, currentMonth, currentYear, allSalaryHistory))
       const annual   = directs.reduce((s,c) => s + c.totalAnnualBonus, 0) + rateados.reduce((s,c) => s + c.totalAnnualBonus * 0.5, 0)
       const monthly  = directs.reduce((s,c) => s + c.monthlyProvision, 0) + rateados.reduce((s,c) => s + c.monthlyProvision * 0.5, 0)
       return { company, annual, monthly, isSelected: companyScenarioIds[company.id] === tierScenario.id }

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import type { Employee } from '@/lib/types'
+import type { Employee, SalaryHistory } from '@/lib/types'
 import type { Company } from '@/lib/types'
 import { formatCurrency } from '@/lib/calculations'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,9 +11,11 @@ import { EmployeeActions } from './employee-actions'
 export function FuncionariosClient({
   employees,
   companies,
+  salaryHistory,
 }: {
   employees: Employee[]
   companies: Company[]
+  salaryHistory: SalaryHistory[]
 }) {
   const [companyFilter, setCompanyFilter] = useState<string>('all')
 
@@ -106,7 +108,7 @@ export function FuncionariosClient({
                     </Badge>
                   </td>
                   <td className="py-3 text-right">
-                    <EmployeeActions employee={emp} companies={companies} />
+                    <EmployeeActions employee={emp} companies={companies} salaryHistory={salaryHistory} />
                   </td>
                 </tr>
               ))}

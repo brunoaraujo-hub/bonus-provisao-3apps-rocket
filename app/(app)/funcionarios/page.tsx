@@ -1,19 +1,21 @@
 export const dynamic = 'force-dynamic'
 
 import { createClient } from '@/lib/supabase/server'
-import type { Employee } from '@/lib/types'
+import type { Employee, SalaryHistory } from '@/lib/types'
 import { NewEmployeeDialog } from './new-employee-dialog'
 import { FuncionariosClient } from './funcionarios-client'
 
 export default async function FuncionariosPage() {
   const supabase = await createClient()
 
-  const [{ data: employees }, { data: companies }] = await Promise.all([
+  const [{ data: employees }, { data: companies }, { data: salaryHistory }] = await Promise.all([
     supabase.from('employees').select('*, company:companies(*)').order('name'),
     supabase.from('companies').select('*').order('name'),
+    supabase.from('salary_history').select('*').order('effective_date'),
   ])
 
-  const allEmployees = (employees || []) as Employee[]
+  const allEmployees   = (employees    || []) as Employee[]
+  const allHistory     = (salaryHistory || []) as SalaryHistory[]
 
   return (
     <div className="space-y-6">
@@ -25,7 +27,11 @@ export default async function FuncionariosPage() {
         <NewEmployeeDialog companies={companies || []} />
       </div>
 
-      <FuncionariosClient employees={allEmployees} companies={companies || []} />
+      <FuncionariosClient
+        employees={allEmployees}
+        companies={companies || []}
+        salaryHistory={allHistory}
+      />
     </div>
   )
 }

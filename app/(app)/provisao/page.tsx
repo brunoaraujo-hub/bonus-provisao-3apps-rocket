@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic'
 
 import { createClient } from '@/lib/supabase/server'
-import type { Employee, MonthlyPerformance, Scenario } from '@/lib/types'
+import type { Employee, MonthlyPerformance, Scenario, SalaryHistory } from '@/lib/types'
 import { EvaluationForm } from './evaluation-form'
 import { MonthlyProvisionTable } from './monthly-provision-table'
 
@@ -9,7 +9,7 @@ export default async function ProvisaoPage() {
   const supabase = await createClient()
   const currentYear = new Date().getFullYear()
 
-  const [{ data: employees }, { data: scenarios }, { data: performances }, { data: companies }] =
+  const [{ data: employees }, { data: scenarios }, { data: performances }, { data: companies }, { data: salaryHistory }] =
     await Promise.all([
       supabase.from('employees').select('*, company:companies(*)').eq('active', true).order('name'),
       supabase.from('scenarios').select('*').order('company_goal_percentage'),
@@ -20,11 +20,13 @@ export default async function ProvisaoPage() {
           `and(year.eq.${currentYear},month.eq.7),and(year.eq.${currentYear + 1},month.eq.1)`
         ),
       supabase.from('companies').select('*').order('name'),
+      supabase.from('salary_history').select('*').order('effective_date'),
     ])
 
-  const allEmployees = (employees || []) as Employee[]
-  const allPerformances = (performances || []) as MonthlyPerformance[]
-  const activeScenario = ((scenarios || []) as Scenario[]).find(s => s.is_active) ?? (scenarios?.[0] as Scenario)
+  const allEmployees    = (employees     || []) as Employee[]
+  const allPerformances = (performances  || []) as MonthlyPerformance[]
+  const allSalaryHistory = (salaryHistory || []) as SalaryHistory[]
+  const activeScenario  = ((scenarios || []) as Scenario[]).find(s => s.is_active) ?? (scenarios?.[0] as Scenario)
 
   return (
     <div className="space-y-8">
@@ -35,7 +37,6 @@ export default async function ProvisaoPage() {
         </p>
       </div>
 
-      {/* Avaliações semestrais */}
       <EvaluationForm
         employees={allEmployees}
         performances={allPerformances}
@@ -43,13 +44,13 @@ export default async function ProvisaoPage() {
         activeScenario={activeScenario}
       />
 
-      {/* Tabela de provisão mensal */}
       <MonthlyProvisionTable
         employees={allEmployees}
         performances={allPerformances}
         scenarios={(scenarios || []) as Scenario[]}
         companies={companies || []}
         year={currentYear}
+        salaryHistory={allSalaryHistory}
       />
     </div>
   )

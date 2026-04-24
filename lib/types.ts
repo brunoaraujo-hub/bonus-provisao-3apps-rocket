@@ -46,6 +46,15 @@ export type MonthlyPerformance = {
   updated_at: string
 }
 
+export type SalaryHistory = {
+  id: string
+  employee_id: string
+  effective_date: string  // YYYY-MM-DD
+  monthly_salary: number
+  notes: string | null
+  created_at: string
+}
+
 export type BonusCalculation = {
   employee: Employee
   scenario: Scenario

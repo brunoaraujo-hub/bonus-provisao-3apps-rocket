@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { FieldSelect } from '@/components/field-select'
 import { toast } from 'sonner'
-import { MoreHorizontal, Pencil, Trash2, ToggleLeft } from 'lucide-react'
-import type { Company, Employee } from '@/lib/types'
+import { MoreHorizontal, Pencil, Trash2, ToggleLeft, History } from 'lucide-react'
+import type { Company, Employee, SalaryHistory } from '@/lib/types'
+import { SalaryHistoryDialog } from './salary-history-dialog'
 
-type Props = { employee: Employee; companies: Company[] }
+type Props = { employee: Employee; companies: Company[]; salaryHistory: SalaryHistory[] }
 
 const BONUS_OPTIONS = ['0','0.5','1','1.5','2','2.5','3'].map(v => ({ value: v, label: `${v} sal.` }))
 const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário${v !== '1' ? 's' : ''}` }))
@@ -22,8 +23,9 @@ const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }
 
 const GROUP_ID = 'group'
 
-export function EmployeeActions({ employee, companies }: Props) {
+export function EmployeeActions({ employee, companies, salaryHistory }: Props) {
   const [editOpen, setEditOpen] = useState(false)
+  const [salaryOpen, setSalaryOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
@@ -121,6 +123,9 @@ export function EmployeeActions({ employee, companies }: Props) {
           <DropdownMenuItem onClick={() => setEditOpen(true)}>
             <Pencil className="h-4 w-4 mr-2" />Editar
           </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setSalaryOpen(true)}>
+            <History className="h-4 w-4 mr-2" />Histórico de Salário
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={handleToggleActive}>
             <ToggleLeft className="h-4 w-4 mr-2" />{employee.active ? 'Inativar' : 'Ativar'}
           </DropdownMenuItem>
@@ -130,6 +135,13 @@ export function EmployeeActions({ employee, companies }: Props) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <SalaryHistoryDialog
+        open={salaryOpen}
+        onOpenChange={setSalaryOpen}
+        employee={employee}
+        history={salaryHistory}
+      />
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
