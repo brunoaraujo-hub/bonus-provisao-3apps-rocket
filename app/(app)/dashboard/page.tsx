@@ -335,11 +335,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Se
                         {calc.proportionalFactor < 1 && (
                           <p className="text-xs text-amber-500">{(calc.proportionalFactor * 100).toFixed(0)}% do ano</p>
                         )}
-                        {calc.employee.is_rateado && companyFilter !== 'all' && (
-                          <p className="text-xs text-purple-600">50% rateado</p>
-                        )}
                       </td>
-                      <td className="py-3 pr-3 text-gray-600">{companyName ?? '—'}</td>
+                      <td className="py-3 pr-3">
+                        {calc.employee.is_rateado
+                          ? <span className="text-purple-700 font-medium">Group{companyFilter !== 'all' && <span className="text-xs font-normal text-purple-500 ml-1">(50%)</span>}</span>
+                          : <span className="text-gray-600">{companyName ?? '—'}</span>}
+                      </td>
                       <td className="py-3 pr-3 text-right">{formatCurrency(calc.employee.monthly_salary)}</td>
                       <td className="py-3 pr-3 text-right">
                         {calc.employee.individual_bonus_months > 0

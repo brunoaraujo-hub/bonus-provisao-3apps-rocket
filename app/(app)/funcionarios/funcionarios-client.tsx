@@ -75,10 +75,9 @@ export function FuncionariosClient({
                     {emp.role && <p className="text-xs text-gray-400">{emp.role}</p>}
                   </td>
                   <td className="py-3 pr-3 text-gray-600">
-                    {(emp.company as { name: string } | undefined)?.name ?? '—'}
-                    {emp.is_rateado && companyFilter !== 'all' && (
-                      <span className="text-xs text-purple-600 ml-1">(50%)</span>
-                    )}
+                    {emp.is_rateado
+                      ? <span className="text-purple-700 font-medium">Group{companyFilter !== 'all' ? <span className="text-xs font-normal text-purple-500 ml-1">(50%)</span> : null}</span>
+                      : (emp.company as { name: string } | undefined)?.name ?? '—'}
                   </td>
                   <td className="py-3 pr-3">
                     <Badge variant="outline" className="text-xs">{emp.contract_type || 'CLT'}</Badge>
@@ -100,11 +99,7 @@ export function FuncionariosClient({
                       ? <Badge variant="secondary" className="text-xs">Sim</Badge>
                       : <span className="text-xs text-gray-400">—</span>}
                   </td>
-                  <td className="py-3 pr-3 text-center">
-                    {emp.is_rateado
-                      ? <Badge className="text-xs bg-purple-100 text-purple-700 border-purple-200">Rateado</Badge>
-                      : <span className="text-xs text-gray-400">—</span>}
-                  </td>
+                  <td className="py-3 pr-3 text-center text-gray-400 text-xs">—</td>
                   <td className="py-3 pr-3 text-center">
                     <Badge variant={emp.active ? 'default' : 'outline'}>
                       {emp.active ? 'Ativo' : 'Inativo'}

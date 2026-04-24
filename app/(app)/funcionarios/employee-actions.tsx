@@ -20,18 +20,24 @@ const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário$
 const SIM_NAO = [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]
 const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }]
 
+const GROUP_ID = 'group'
+
 export function EmployeeActions({ employee, companies }: Props) {
   const [editOpen, setEditOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
-  const companyOptions = companies.map(c => ({ value: c.id, label: c.name }))
+  const companyOptions = [
+    { value: GROUP_ID, label: 'Group' },
+    ...companies.map(c => ({ value: c.id, label: c.name })),
+  ]
 
   const [form, setForm] = useState({
     name: employee.name,
     role: employee.role || '',
-    company_id: employee.company_id,
+    // If rateado, show Group in the dropdown
+    company_id: employee.is_rateado ? GROUP_ID : employee.company_id,
     monthly_salary: String(employee.monthly_salary),
     hire_date: employee.hire_date || '',
     contract_type: employee.contract_type || 'CLT',
@@ -39,7 +45,6 @@ export function EmployeeActions({ employee, companies }: Props) {
     individual_bonus_months: String(employee.individual_bonus_months),
     company_bonus_months: String(employee.company_bonus_months),
     august_eligible: String(employee.august_eligible),
-    is_rateado: String(employee.is_rateado ?? false),
     notes: employee.notes || '',
   })
 
@@ -47,13 +52,34 @@ export function EmployeeActions({ employee, companies }: Props) {
     setForm(prev => ({ ...prev, [key]: value }))
   }
 
+  function selectCompany(id: string) {
+    if (id === GROUP_ID) {
+      setForm(prev => ({ ...prev, company_id: GROUP_ID, total_bonus_months: '3', individual_bonus_months: '1', company_bonus_months: '2', august_eligible: 'true' }))
+      return
+    }
+    const company = companies.find(c => c.id === id)
+    if (!company) { set('company_id', id); return }
+    if (company.name === 'ROCKET') {
+      setForm(prev => ({ ...prev, company_id: id, total_bonus_months: '2', individual_bonus_months: '0', company_bonus_months: '2', august_eligible: 'false' }))
+    } else {
+      setForm(prev => ({ ...prev, company_id: id, total_bonus_months: '3', individual_bonus_months: '1', company_bonus_months: '2', august_eligible: 'true' }))
+    }
+  }
+
+  const isGroup = form.company_id === GROUP_ID
+
   async function handleEdit(e: React.FormEvent) {
     e.preventDefault()
     setLoading(true)
+    // Group maps back to the employee's original company_id (or first company)
+    const actualCompanyId = isGroup
+      ? (employee.is_rateado ? employee.company_id : (companies[0]?.id ?? employee.company_id))
+      : form.company_id
+
     const { error } = await supabase.from('employees').update({
       name: form.name,
       role: form.role || null,
-      company_id: form.company_id,
+      company_id: actualCompanyId,
       monthly_salary: parseFloat(form.monthly_salary),
       hire_date: form.hire_date || null,
       contract_type: form.contract_type,
@@ -61,7 +87,7 @@ export function EmployeeActions({ employee, companies }: Props) {
       individual_bonus_months: parseFloat(form.individual_bonus_months),
       company_bonus_months: parseFloat(form.company_bonus_months),
       august_eligible: form.august_eligible === 'true',
-      is_rateado: form.is_rateado === 'true',
+      is_rateado: isGroup,
       notes: form.notes || null,
       updated_at: new Date().toISOString(),
     }).eq('id', employee.id)
@@ -123,7 +149,10 @@ export function EmployeeActions({ employee, companies }: Props) {
               </div>
               <div className="space-y-1">
                 <Label>Empresa</Label>
-                <FieldSelect value={form.company_id} options={companyOptions} onChange={v => set('company_id', v)} placeholder="Selecione" />
+                <FieldSelect value={form.company_id} options={companyOptions} onChange={selectCompany} placeholder="Selecione" />
+                {isGroup && (
+                  <p className="text-xs text-purple-600">Rateado 50% 3APPS + 50% ROCKET</p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label>Salário (R$)</Label>
@@ -136,10 +165,6 @@ export function EmployeeActions({ employee, companies }: Props) {
               <div className="space-y-1">
                 <Label>Modalidade</Label>
                 <FieldSelect value={form.contract_type} options={MODALIDADE} onChange={v => set('contract_type', v)} />
-              </div>
-              <div className="space-y-1">
-                <Label>Custo Rateado 3APPS/ROCKET?</Label>
-                <FieldSelect value={form.is_rateado} options={SIM_NAO} onChange={v => set('is_rateado', v)} />
               </div>
 
               <div className="col-span-2 border-t pt-3">

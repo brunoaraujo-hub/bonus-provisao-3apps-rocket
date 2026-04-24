@@ -19,18 +19,24 @@ const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário$
 const SIM_NAO = [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]
 const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }]
 
+const GROUP_ID = 'group'
+
 export function NewEmployeeDialog({ companies }: Props) {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const router = useRouter()
   const supabase = createClient()
 
-  const companyOptions = companies.map(c => ({ value: c.id, label: c.name }))
+  // Group option comes first, then real companies sorted as received
+  const companyOptions = [
+    { value: GROUP_ID, label: 'Group' },
+    ...companies.map(c => ({ value: c.id, label: c.name })),
+  ]
 
   const blankForm = {
     name: '', role: '', company_id: '', monthly_salary: '', hire_date: '',
     contract_type: 'CLT', total_bonus_months: '3', individual_bonus_months: '1',
-    company_bonus_months: '2', august_eligible: 'true', is_rateado: 'false', notes: '',
+    company_bonus_months: '2', august_eligible: 'true', notes: '',
   }
   const [form, setForm] = useState(blankForm)
 
@@ -58,8 +64,12 @@ export function NewEmployeeDialog({ companies }: Props) {
   }
 
   function selectCompany(id: string) {
+    if (id === GROUP_ID) {
+      setForm(prev => ({ ...prev, company_id: GROUP_ID, total_bonus_months: '3', individual_bonus_months: '1', company_bonus_months: '2', august_eligible: 'true' }))
+      return
+    }
     const company = companies.find(c => c.id === id)
-    if (!company) return set('company_id', id)
+    if (!company) { set('company_id', id); return }
     if (company.name === 'ROCKET') {
       setForm(prev => ({ ...prev, company_id: id, total_bonus_months: '2', individual_bonus_months: '0', company_bonus_months: '2', august_eligible: 'false' }))
     } else {
@@ -71,16 +81,21 @@ export function NewEmployeeDialog({ companies }: Props) {
   const comp = parseFloat(form.company_bonus_months) || 0
   const total = parseFloat(form.total_bonus_months) || 0
   const sumOk = Math.abs(ind + comp - total) <= 0.01
+  const isGroup = form.company_id === GROUP_ID
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.company_id) { toast.error('Selecione a empresa'); return }
     if (!sumOk) { toast.error(`Ind. (${ind}) + Empresa (${comp}) deve somar ${total}`); return }
 
+    // Group maps to first real company; is_rateado is derived from company selection
+    const actualCompanyId = isGroup ? (companies[0]?.id ?? '') : form.company_id
+    if (!actualCompanyId) { toast.error('Nenhuma empresa cadastrada'); return }
+
     setLoading(true)
     const { error } = await supabase.from('employees').insert({
       name: form.name, role: form.role || null,
-      company_id: form.company_id,
+      company_id: actualCompanyId,
       monthly_salary: parseFloat(form.monthly_salary),
       hire_date: form.hire_date || null,
       contract_type: form.contract_type,
@@ -88,7 +103,7 @@ export function NewEmployeeDialog({ companies }: Props) {
       individual_bonus_months: ind,
       company_bonus_months: comp,
       august_eligible: form.august_eligible === 'true',
-      is_rateado: form.is_rateado === 'true',
+      is_rateado: isGroup,
       notes: form.notes || null,
     })
     setLoading(false)
@@ -125,6 +140,9 @@ export function NewEmployeeDialog({ companies }: Props) {
             <div className="space-y-1">
               <Label>Empresa *</Label>
               <FieldSelect value={form.company_id} options={companyOptions} onChange={selectCompany} placeholder="Selecione" />
+              {isGroup && (
+                <p className="text-xs text-purple-600">Bônus rateado 50% 3APPS + 50% ROCKET</p>
+              )}
             </div>
 
             <div className="space-y-1">
@@ -140,12 +158,6 @@ export function NewEmployeeDialog({ companies }: Props) {
             <div className="space-y-1">
               <Label>Modalidade</Label>
               <FieldSelect value={form.contract_type} options={MODALIDADE} onChange={v => set('contract_type', v)} />
-            </div>
-
-            <div className="space-y-1">
-              <Label>Custo Rateado 3APPS/ROCKET?</Label>
-              <FieldSelect value={form.is_rateado} options={SIM_NAO} onChange={v => set('is_rateado', v)} />
-              <p className="text-xs text-gray-400">Bônus dividido 50% cada empresa no dashboard</p>
             </div>
 
             <div className="col-span-2 border-t pt-3">

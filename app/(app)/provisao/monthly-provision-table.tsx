@@ -132,7 +132,9 @@ export function MonthlyProvisionTable({ employees, performances, scenarios, comp
                   <tr key={emp.id} className="hover:bg-gray-50">
                     <td className="py-2.5 pr-3 sticky left-0 bg-white">
                       <p className="font-medium">{emp.name}</p>
-                      <p className="text-gray-400">{company}{emp.is_rateado && companyFilter !== 'all' ? ' (50%)' : ''}</p>
+                      {emp.is_rateado
+                        ? <p className="text-purple-600 text-xs">Group{companyFilter !== 'all' ? ' (50%)' : ''}</p>
+                        : <p className="text-gray-400">{company}</p>}
                     </td>
                     {monthlyValues.map((val, i) => (
                       <td
