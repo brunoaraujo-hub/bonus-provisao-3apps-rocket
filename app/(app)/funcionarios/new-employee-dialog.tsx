@@ -14,8 +14,10 @@ import type { Company } from '@/lib/types'
 
 type Props = { companies: Company[] }
 
-const BONUS_OPTIONS = ['0','0.5','1','1.5','2','2.5','3'].map(v => ({ value: v, label: v === '0' ? '0 salários' : `${v} salário${parseFloat(v) !== 1 ? 's' : ''}` }))
-const TOTAL_OPTIONS = ['1','2','3'].map(v => ({ value: v, label: `${v} salário${v !== '1' ? 's' : ''}` }))
+const BONUS_OPTIONS = ['0','0.5','1','1.5','2','2.5','3','3.5','4','4.5','5','5.5','6','6.5','7','7.5','8','8.5','9','9.5','10']
+  .map(v => ({ value: v, label: v === '0' ? '0 salários' : `${v} salário${parseFloat(v) !== 1 ? 's' : ''}` }))
+const TOTAL_OPTIONS = ['1','2','3','4','5','6','7','8','9','10']
+  .map(v => ({ value: v, label: `${v} salário${v !== '1' ? 's' : ''}` }))
 const SIM_NAO = [{ value: 'true', label: 'Sim' }, { value: 'false', label: 'Não' }]
 const MODALIDADE = [{ value: 'CLT', label: 'CLT' }, { value: 'PJ', label: 'PJ' }]
 
